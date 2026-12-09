@@ -1,0 +1,6 @@
+{
+  "name": "アクアビーズ図案スタジオ",
+  "description": "六角・四角トレー対応のアクアビーズ図案作成＆実寸印刷テンプレートスタジオ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
