@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { BEAD_PALETTE, FINISH_LABELS, PALETTE_MAP } from '../data/palette';
 import { BeadFinish } from '../types/beads';
+import { BeadSwatch } from './BeadSwatch';
 
 interface ColorPalettePanelProps {
   activeColorId: string;
   onSelectColor: (colorId: string) => void;
 }
 
-const FINISH_ORDER: BeadFinish[] = ['solid', 'jewel', 'star'];
+const FINISH_ORDER: BeadFinish[] = ['solid', 'jewel', 'polygon', 'star'];
 
 export const ColorPalettePanel: React.FC<ColorPalettePanelProps> = ({
   activeColorId,
@@ -28,18 +29,12 @@ export const ColorPalettePanel: React.FC<ColorPalettePanelProps> = ({
     <div className="flex flex-col gap-4">
       {/* Active color readout */}
       <div className="flex items-center gap-3 pb-3 border-b border-slate-200">
-        <div
-          className="w-9 h-9 rounded-full border border-slate-300 shrink-0 shadow-xs"
-          style={{ backgroundColor: currentColor.hex }}
-          aria-hidden="true"
-        />
+        <BeadSwatch color={currentColor} size={36} className="shadow-xs" />
         <div className="min-w-0">
           <div className="text-sm font-semibold text-slate-900 truncate">
             {currentColor.name}
           </div>
           <div className="text-xs text-slate-500 flex items-center gap-1.5 font-mono tabular-nums">
-            <span>{currentColor.code}</span>
-            <span aria-hidden="true">·</span>
             <span className="font-sans">{FINISH_LABELS[currentColor.finish]}</span>
           </div>
         </div>
@@ -49,7 +44,7 @@ export const ColorPalettePanel: React.FC<ColorPalettePanelProps> = ({
       <div
         role="tablist"
         aria-label="ビーズの種類"
-        className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-lg"
+        className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-lg"
       >
         {FINISH_ORDER.map((finish) => {
           const isActive = selectedFinish === finish;
@@ -58,6 +53,8 @@ export const ColorPalettePanel: React.FC<ColorPalettePanelProps> = ({
               ? 'まる'
               : finish === 'jewel'
               ? 'キラキラ'
+              : finish === 'polygon'
+              ? 'ポリゴン'
               : 'スター';
           return (
             <button
@@ -86,7 +83,7 @@ export const ColorPalettePanel: React.FC<ColorPalettePanelProps> = ({
             <button
               key={color.id}
               type="button"
-              title={`${color.code} ${color.name} (${FINISH_LABELS[color.finish]})`}
+              title={`${color.name} (${FINISH_LABELS[color.finish]})`}
               aria-label={`${color.name} (${FINISH_LABELS[color.finish]})`}
               aria-pressed={isSelected}
               onClick={() => onSelectColor(color.id)}
@@ -96,19 +93,11 @@ export const ColorPalettePanel: React.FC<ColorPalettePanelProps> = ({
                   : 'border-slate-200 bg-white hover:border-slate-300'
               }`}
             >
-              <span
-                className="w-6 h-6 rounded-full border border-slate-900/15 block transition-transform group-hover:scale-105"
-                style={{
-                  backgroundColor: color.hex,
-                  clipPath:
-                    color.finish === 'star'
-                      ? 'polygon(50% 0%, 63% 30%, 98% 35%, 71% 58%, 79% 93%, 50% 75%, 21% 93%, 29% 58%, 2% 35%, 37% 30%)'
-                      : undefined,
-                }}
+              <BeadSwatch
+                color={color}
+                size={24}
+                className="transition-transform group-hover:scale-105"
               />
-              <span className="mt-1 text-[10px] font-mono tabular-nums text-slate-500 leading-none">
-                {color.code}
-              </span>
             </button>
           );
         })}

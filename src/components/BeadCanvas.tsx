@@ -25,7 +25,6 @@ interface BeadCanvasProps {
   activeColorId: string;
   activeTool: DrawingTool;
   mirrorMode: MirrorMode;
-  showCodes: boolean;
   showCoordinates: boolean;
   zoom: number;
   highlightedColorId: string | null;
@@ -46,7 +45,6 @@ export const BeadCanvas: React.FC<BeadCanvasProps> = ({
   activeColorId,
   activeTool,
   mirrorMode,
-  showCodes,
   showCoordinates,
   zoom,
   highlightedColorId,
@@ -215,7 +213,7 @@ export const BeadCanvas: React.FC<BeadCanvasProps> = ({
   }, [tray, paddingUnits]);
 
   return (
-    <div className="relative flex items-center justify-center p-4 select-none">
+    <div className="relative flex items-start justify-center p-4 select-none">
       <svg
         ref={svgRef}
         width={svgWidthPx}
@@ -359,7 +357,6 @@ export const BeadCanvas: React.FC<BeadCanvasProps> = ({
               cy={y}
               radius={0.46}
               color={color}
-              showCode={showCodes}
               dimmed={isDimmed}
             />
           );

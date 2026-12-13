@@ -302,15 +302,46 @@ export function getRectCells(
 
 export function shiftBeads(
   beads: BeadMap,
-  dRow: number,
-  dCol: number,
+  direction:
+    | 'left'
+    | 'right'
+    | 'up'
+    | 'down'
+    | 'up-left'
+    | 'up-right'
+    | 'down-left'
+    | 'down-right',
   tray: TrayConfig
 ): BeadMap {
   const next: BeadMap = {};
   for (const [k, val] of Object.entries(beads)) {
     const [r, c] = parseCellKey(k);
-    const nr = r + dRow;
-    const nc = c + dCol;
+    let nr = r;
+    let nc = c;
+
+    if (tray.layout === 'square') {
+      if (direction === 'left') nc -= 1;
+      if (direction === 'right') nc += 1;
+      if (direction === 'up') nr -= 1;
+      if (direction === 'down') nr += 1;
+    } else if (direction === 'left') {
+      nc -= 1;
+    } else if (direction === 'right') {
+      nc += 1;
+    } else if (direction === 'up-left') {
+      nr -= 1;
+      nc += r % 2 === 1 ? 0 : -1;
+    } else if (direction === 'up-right') {
+      nr -= 1;
+      nc += r % 2 === 1 ? 1 : 0;
+    } else if (direction === 'down-left') {
+      nr += 1;
+      nc += r % 2 === 1 ? 0 : -1;
+    } else if (direction === 'down-right') {
+      nr += 1;
+      nc += r % 2 === 1 ? 1 : 0;
+    }
+
     if (isValidCell(nr, nc, tray)) {
       next[cellKey(nr, nc)] = val;
     }

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { FINISH_LABELS, PALETTE_MAP } from '../data/palette';
 import { BeadColor, BeadMap } from '../types/beads';
+import { BeadSwatch } from './BeadSwatch';
 
 interface BeadSummaryPanelProps {
   beads: BeadMap;
@@ -66,17 +67,12 @@ export const BeadSummaryPanel: React.FC<BeadSummaryPanelProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    className="w-4 h-4 rounded-full border border-slate-900/15 shrink-0"
-                    style={{ backgroundColor: color.hex }}
-                  />
+                  <BeadSwatch color={color} size={16} />
                   <div className="min-w-0">
                     <div className="text-xs font-medium text-slate-900 truncate">
                       {color.name}
                     </div>
                     <div className="text-[11px] text-slate-500 flex items-center gap-1">
-                      <span className="font-mono tabular-nums">{color.code}</span>
-                      <span aria-hidden="true">·</span>
                       <span>{FINISH_LABELS[color.finish]}</span>
                     </div>
                   </div>

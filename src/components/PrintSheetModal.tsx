@@ -17,6 +17,7 @@ import {
   getRowColCount,
 } from '../utils/gridMath';
 import { BeadGraphic } from './BeadGraphic';
+import { BeadSwatch } from './BeadSwatch';
 
 interface PrintSheetModalProps {
   isOpen: boolean;
@@ -30,7 +31,6 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
   onClose,
 }) => {
   const [settings, setSettings] = useState<PrintSettings>({
-    showCodes: false,
     showGridLines: true,
     showLegend: true,
     mirrorFlip: false,
@@ -115,7 +115,6 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
                     cy={center.y + pad}
                     radius={0.45}
                     color={color}
-                    showCode={settings.showCodes}
                   />
                 )}
               </g>
@@ -162,17 +161,6 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
           <div className="no-print lg:col-span-4 p-6 border-b lg:border-b-0 lg:border-r border-slate-200 space-y-5 bg-slate-50/60">
             <div className="space-y-3">
               <h3 className="text-xs font-semibold text-slate-700">シート表示オプション</h3>
-              <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settings.showCodes}
-                  onChange={(e) =>
-                    setSettings((s) => ({ ...s, showCodes: e.target.checked }))
-                  }
-                  className="rounded border-slate-300 text-sky-600 focus:ring-sky-500"
-                />
-                <span>ビーズ内に色コード (A1, K2など) を印字</span>
-              </label>
               <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
@@ -242,7 +230,6 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
                 type="button"
                 onClick={() =>
                   downloadTemplatePng(title, tray, beads, {
-                    showCodes: settings.showCodes,
                     mirrorFlip: settings.mirrorFlip,
                     showLegend: settings.showLegend,
                   })
@@ -327,13 +314,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
                         className="flex items-center justify-between text-xs py-1 border-b border-slate-100"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-3.5 h-3.5 rounded-full border border-slate-900/20 shrink-0"
-                            style={{ backgroundColor: color.hex }}
-                          />
-                          <span className="font-mono text-[11px] text-slate-500 shrink-0">
-                            {color.code}
-                          </span>
+                          <BeadSwatch color={color} size={14} />
                           <span className="truncate text-slate-800">
                             {color.name}
                           </span>

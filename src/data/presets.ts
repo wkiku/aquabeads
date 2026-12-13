@@ -149,7 +149,7 @@ export const PRESET_TEMPLATES: BeadTemplate[] = [
       {
         Y: 't-yellow',
         J: 'j-pink',
-        P: 'j-aqua',
+        P: 'j-blue',
         A: 'j-purple',
       },
       3,
@@ -181,7 +181,7 @@ export const PRESET_TEMPLATES: BeadTemplate[] = [
         '..OOO....OOO..',
       ],
       {
-        N: 's-navy',
+        N: 's-blue',
         W: 's-white',
         K: 's-black',
         O: 's-orange',
@@ -218,7 +218,7 @@ export const PRESET_TEMPLATES: BeadTemplate[] = [
         G: 's-green',
         L: 's-lime',
         K: 's-black',
-        Y: 's-cream',
+        Y: 's-yellow',
       },
       1,
       1

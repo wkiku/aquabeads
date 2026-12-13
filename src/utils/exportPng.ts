@@ -1,4 +1,4 @@
-import { FINISH_LABELS, getContrastTextColor, PALETTE_MAP } from '../data/palette';
+import { FINISH_LABELS, PALETTE_MAP } from '../data/palette';
 import { BeadColor, BeadMap, BeadTemplate, TrayConfig } from '../types/beads';
 import {
   cellKey,
@@ -12,10 +12,19 @@ function drawBead2D(
   cx: number,
   cy: number,
   r: number,
-  color: BeadColor,
-  showCode: boolean
+  color: BeadColor
 ) {
   ctx.save();
+  const fillStyle =
+    color.hex2
+      ? (() => {
+          const gradient = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+          gradient.addColorStop(0.5, color.hex);
+          gradient.addColorStop(0.5, color.hex2);
+          return gradient;
+        })()
+      : color.hex;
+
   if (color.finish === 'star') {
     ctx.beginPath();
     const points = 8;
@@ -28,7 +37,26 @@ function drawBead2D(
       else ctx.lineTo(px, py);
     }
     ctx.closePath();
-    ctx.fillStyle = color.hex;
+    ctx.fillStyle = fillStyle;
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, r * 0.08);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.2)';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.18, cy - r * 0.18, r * 0.22, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.48)';
+    ctx.fill();
+  } else if (color.finish === 'polygon') {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const angle = (Math.PI / 3) * i - Math.PI / 6;
+      const px = cx + Math.cos(angle) * r * 0.96;
+      const py = cy + Math.sin(angle) * r * 0.96;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fillStyle;
     ctx.fill();
     ctx.lineWidth = Math.max(1, r * 0.08);
     ctx.strokeStyle = 'rgba(15, 23, 42, 0.2)';
@@ -36,7 +64,7 @@ function drawBead2D(
   } else {
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = color.hex;
+    ctx.fillStyle = fillStyle;
     ctx.fill();
     ctx.lineWidth = Math.max(1, r * 0.08);
     ctx.strokeStyle = 'rgba(15, 23, 42, 0.2)';
@@ -57,7 +85,24 @@ function drawBead2D(
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
       ctx.lineWidth = Math.max(0.8, r * 0.05);
       ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - r * 0.52, cy - r * 0.52);
+      ctx.lineTo(cx + r * 0.52, cy + r * 0.52);
+      ctx.moveTo(cx + r * 0.52, cy - r * 0.52);
+      ctx.lineTo(cx - r * 0.52, cy + r * 0.52);
+      ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+      ctx.lineWidth = Math.max(0.8, r * 0.05);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx - r * 0.26, cy - r * 0.26, r * 0.18, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fill();
     } else {
+      ctx.beginPath();
+      ctx.arc(cx + r * 0.12, cy + r * 0.14, r * 0.72, 0, Math.PI * 2);
+      ctx.lineWidth = Math.max(1, r * 0.14);
+      ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+      ctx.stroke();
       // Glossy highlight
       ctx.beginPath();
       ctx.ellipse(
@@ -73,14 +118,6 @@ function drawBead2D(
       ctx.fill();
     }
   }
-
-  if (showCode) {
-    ctx.fillStyle = getContrastTextColor(color.hex);
-    ctx.font = `700 ${Math.round(r * 0.78)}px "JetBrains Mono", monospace`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(color.code, cx, cy);
-  }
   ctx.restore();
 }
 
@@ -88,7 +125,7 @@ export function downloadTemplatePng(
   title: string,
   tray: TrayConfig,
   beads: BeadMap,
-  options: { showCodes: boolean; mirrorFlip: boolean; showLegend: boolean }
+  options: { mirrorFlip: boolean; showLegend: boolean }
 ) {
   const boardUnits = getBoardDimensionsUnits(tray);
   const pxPerUnit = 42;
@@ -174,7 +211,7 @@ export function downloadTemplatePng(
       const cell = beads[cellKey(r, sourceCol)];
       const color = cell ? PALETTE_MAP[cell.colorId] : undefined;
       if (color) {
-        drawBead2D(ctx, cx, cy, pxPerUnit * 0.45, color, options.showCodes);
+        drawBead2D(ctx, cx, cy, pxPerUnit * 0.45, color);
       }
     }
   }
@@ -193,11 +230,11 @@ export function downloadTemplatePng(
       const x = padding + colIdx * colWidth;
       const y = startY + 28 + rowIdx * 34;
 
-      drawBead2D(ctx, x + 10, y, 9, item.color, false);
+      drawBead2D(ctx, x + 10, y, 9, item.color);
       ctx.fillStyle = '#0F172A';
       ctx.font = '500 13px "Plus Jakarta Sans", "Noto Sans JP", sans-serif';
       ctx.fillText(
-        `${item.color.code} ${item.color.name} (${FINISH_LABELS[item.color.finish]})`,
+        `${item.color.name} (${FINISH_LABELS[item.color.finish]})`,
         x + 26,
         y + 4
       );

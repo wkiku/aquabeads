@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
+  ArrowDownLeft,
+  ArrowDownRight,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  ArrowUpLeft,
+  ArrowUpRight,
   BookmarkCheck,
   Eraser,
   FlipHorizontal2,
@@ -106,7 +110,6 @@ export default function App() {
   const [activeColorId, setActiveColorId] = useState<string>('s-red');
   const [activeTool, setActiveTool] = useState<DrawingTool>('pen');
   const [mirrorMode, setMirrorMode] = useState<MirrorMode>('none');
-  const [showCodes, setShowCodes] = useState<boolean>(false);
   const [showCoordinates, setShowCoordinates] = useState<boolean>(true);
   const [zoom, setZoom] = useState<number>(1);
   const [highlightedColorId, setHighlightedColorId] = useState<string | null>(
@@ -264,8 +267,18 @@ export default function App() {
     commitHistory(resized);
   };
 
-  const handleShift = (dRow: number, dCol: number) => {
-    const shifted = shiftBeads(beads, dRow, dCol, tray);
+  type ShiftDirection =
+    | 'left'
+    | 'right'
+    | 'up'
+    | 'down'
+    | 'up-left'
+    | 'up-right'
+    | 'down-left'
+    | 'down-right';
+
+  const handleShift = (direction: ShiftDirection) => {
+    const shifted = shiftBeads(beads, direction, tray);
     setBeads(shifted);
     commitHistory(shifted);
   };
@@ -336,7 +349,13 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div
+      className={
+        view === 'editor'
+          ? 'h-dvh overflow-hidden flex flex-col bg-slate-50 text-slate-900'
+          : 'min-h-screen flex flex-col bg-slate-50 text-slate-900'
+      }
+    >
       {/* Top Bar Contract: [Brand title, 1 line] — [4 nav links] — [1 primary action] */}
       <header className="no-print sticky top-0 z-30 bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between gap-8">
         <button
@@ -433,9 +452,9 @@ export default function App() {
           />
         </main>
       ) : (
-        <div className="no-print flex-1 flex flex-col">
+        <div className="no-print flex-1 min-h-0 flex flex-col">
           {/* Workspace Toolbar */}
-          <div className="bg-white border-b border-slate-200 px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="shrink-0 bg-white border-b border-slate-200 px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
             {/* Title + Save */}
             <div className="flex items-center gap-2 min-w-0">
               <input
@@ -574,17 +593,6 @@ export default function App() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setShowCodes((v) => !v)}
-                className={`px-2.5 py-1.5 text-xs font-medium border rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  showCodes
-                    ? 'border-sky-600 bg-sky-50 text-sky-800'
-                    : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                色番号
-              </button>
-              <button
-                type="button"
                 onClick={() => setShowCoordinates((v) => !v)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium border rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   showCoordinates
@@ -625,9 +633,9 @@ export default function App() {
           </div>
 
           {/* 3-Column Studio Body */}
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 lg:h-full lg:overflow-hidden">
             {/* Left Sidebar: Tray Config & Color Palette */}
-            <aside className="lg:col-span-3 xl:col-span-3 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-5 space-y-6 overflow-y-auto">
+            <aside className="lg:col-span-3 xl:col-span-3 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-5 space-y-6 lg:h-full lg:min-h-0 overflow-y-auto">
               <ColorPalettePanel
                 activeColorId={activeColorId}
                 onSelectColor={(id) => {
@@ -740,40 +748,87 @@ export default function App() {
                     図案の位置を1マス移動
                   </h3>
                 </div>
-                <div className="grid grid-cols-4 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => handleShift(0, -1)}
-                    aria-label="左へ移動"
-                    className="flex items-center justify-center py-1.5 border border-slate-200 rounded-md hover:bg-slate-50 text-slate-700 cursor-pointer"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleShift(-1, 0)}
-                    aria-label="上へ移動"
-                    className="flex items-center justify-center py-1.5 border border-slate-200 rounded-md hover:bg-slate-50 text-slate-700 cursor-pointer"
-                  >
-                    <ArrowUp className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleShift(1, 0)}
-                    aria-label="下へ移動"
-                    className="flex items-center justify-center py-1.5 border border-slate-200 rounded-md hover:bg-slate-50 text-slate-700 cursor-pointer"
-                  >
-                    <ArrowDown className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleShift(0, 1)}
-                    aria-label="右へ移動"
-                    className="flex items-center justify-center py-1.5 border border-slate-200 rounded-md hover:bg-slate-50 text-slate-700 cursor-pointer"
-                  >
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                {tray.layout === 'hex' ? (
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[
+                      {
+                        direction: 'up-left' as const,
+                        label: '左上へ移動',
+                        icon: ArrowUpLeft,
+                      },
+                      {
+                        direction: 'up-right' as const,
+                        label: '右上へ移動',
+                        icon: ArrowUpRight,
+                      },
+                      {
+                        direction: 'left' as const,
+                        label: '左へ移動',
+                        icon: ArrowLeft,
+                      },
+                      {
+                        direction: 'right' as const,
+                        label: '右へ移動',
+                        icon: ArrowRight,
+                      },
+                      {
+                        direction: 'down-left' as const,
+                        label: '左下へ移動',
+                        icon: ArrowDownLeft,
+                      },
+                      {
+                        direction: 'down-right' as const,
+                        label: '右下へ移動',
+                        icon: ArrowDownRight,
+                      },
+                    ].map(({ direction, label, icon: Icon }) => (
+                      <button
+                        key={direction}
+                        type="button"
+                        onClick={() => handleShift(direction)}
+                        aria-label={label}
+                        className="flex items-center justify-center py-1.5 border border-slate-200 rounded-md hover:bg-slate-50 text-slate-700 cursor-pointer"
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-4 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleShift('left')}
+                      aria-label="左へ移動"
+                      className="flex items-center justify-center py-1.5 border border-slate-200 rounded-md hover:bg-slate-50 text-slate-700 cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleShift('up')}
+                      aria-label="上へ移動"
+                      className="flex items-center justify-center py-1.5 border border-slate-200 rounded-md hover:bg-slate-50 text-slate-700 cursor-pointer"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleShift('down')}
+                      aria-label="下へ移動"
+                      className="flex items-center justify-center py-1.5 border border-slate-200 rounded-md hover:bg-slate-50 text-slate-700 cursor-pointer"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleShift('right')}
+                      aria-label="右へ移動"
+                      className="flex items-center justify-center py-1.5 border border-slate-200 rounded-md hover:bg-slate-50 text-slate-700 cursor-pointer"
+                    >
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Tracing Underlay Quick Controls if loaded */}
@@ -829,14 +884,13 @@ export default function App() {
             </aside>
 
             {/* Center Viewport: Bead Tray Canvas */}
-            <main className="lg:col-span-6 xl:col-span-6 bg-slate-100/70 flex flex-col items-center justify-center overflow-auto min-h-[520px] p-4">
+            <main className="lg:col-span-6 xl:col-span-6 bg-slate-100/70 flex flex-col items-center justify-start overflow-auto lg:h-full lg:min-h-0 p-4">
               <BeadCanvas
                 tray={tray}
                 beads={beads}
                 activeColorId={activeColorId}
                 activeTool={activeTool}
                 mirrorMode={mirrorMode}
-                showCodes={showCodes}
                 showCoordinates={showCoordinates}
                 zoom={zoom}
                 highlightedColorId={highlightedColorId}
@@ -856,7 +910,7 @@ export default function App() {
             </main>
 
             {/* Right Sidebar: Live Bead Inventory & Quick Actions */}
-            <aside className="lg:col-span-3 xl:col-span-3 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 p-5 space-y-6 overflow-y-auto">
+            <aside className="lg:col-span-3 xl:col-span-3 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 p-5 space-y-6 lg:h-full lg:min-h-0 overflow-y-auto">
               <BeadSummaryPanel
                 beads={beads}
                 highlightedColorId={highlightedColorId}

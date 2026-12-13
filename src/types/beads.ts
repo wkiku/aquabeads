@@ -1,4 +1,4 @@
-export type BeadFinish = 'solid' | 'jewel' | 'star';
+export type BeadFinish = 'solid' | 'jewel' | 'polygon' | 'star';
 
 export type GridLayout = 'hex' | 'square';
 
@@ -11,6 +11,7 @@ export interface BeadColor {
   code: string;
   name: string;
   hex: string;
+  hex2?: string;
   rgb: [number, number, number];
   finish: BeadFinish;
 }
@@ -48,7 +49,6 @@ export interface TracingUnderlay {
 }
 
 export interface PrintSettings {
-  showCodes: boolean;
   showGridLines: boolean;
   showLegend: boolean;
   mirrorFlip: boolean;

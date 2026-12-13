@@ -198,7 +198,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({
                     使用するビーズの種類
                   </span>
                   <div className="flex flex-wrap gap-1.5">
-                    {(['solid', 'jewel', 'star'] as BeadFinish[]).map((f) => {
+                    {(['solid', 'jewel', 'polygon', 'star'] as BeadFinish[]).map((f) => {
                       const active = allowedFinishes.includes(f);
                       return (
                         <button

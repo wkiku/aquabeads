@@ -1,5 +1,4 @@
 import React from 'react';
-import { getContrastTextColor } from '../data/palette';
 import { BeadColor } from '../types/beads';
 
 interface BeadGraphicProps {
@@ -7,7 +6,6 @@ interface BeadGraphicProps {
   cy: number;
   radius: number;
   color: BeadColor;
-  showCode?: boolean;
   dimmed?: boolean;
   ghost?: boolean;
 }
@@ -38,7 +36,7 @@ function buildHexPoints(cx: number, cy: number, r: number): string {
 }
 
 export const BeadGraphic: React.FC<BeadGraphicProps> = React.memo(
-  ({ cx, cy, radius, color, showCode = false, dimmed = false, ghost = false }) => {
+  ({ cx, cy, radius, color, dimmed = false, ghost = false }) => {
     const opacity = ghost ? 0.45 : dimmed ? 0.22 : 1;
     const isLight =
       color.id === 's-white' ||
@@ -47,15 +45,24 @@ export const BeadGraphic: React.FC<BeadGraphicProps> = React.memo(
       color.id === 's-cream' ||
       color.id === 's-yellow';
     const strokeColor = isLight ? 'rgba(15, 23, 42, 0.28)' : 'rgba(15, 23, 42, 0.16)';
-    const textColor = getContrastTextColor(color.hex);
+    const gradientId = `bead-${cx.toFixed(3)}-${cy.toFixed(3)}-${color.id}`;
+    const fill = color.hex2 ? `url(#${gradientId})` : color.hex;
 
     return (
       <g opacity={opacity} style={{ pointerEvents: 'none' }}>
+        {color.hex2 && (
+          <defs>
+            <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="50%" stopColor={color.hex} />
+              <stop offset="50%" stopColor={color.hex2} />
+            </linearGradient>
+          </defs>
+        )}
         {color.finish === 'star' ? (
           <>
             <polygon
               points={buildStarPoints(cx, cy, radius * 1.03, radius * 0.66, 8)}
-              fill={color.hex}
+              fill={fill}
               stroke={strokeColor}
               strokeWidth={radius * 0.08}
               strokeLinejoin="round"
@@ -67,13 +74,21 @@ export const BeadGraphic: React.FC<BeadGraphicProps> = React.memo(
               fill="rgba(255,255,255,0.48)"
             />
           </>
+        ) : color.finish === 'polygon' ? (
+          <polygon
+            points={buildHexPoints(cx, cy, radius * 0.96)}
+            fill={fill}
+            stroke={strokeColor}
+            strokeWidth={radius * 0.08}
+            strokeLinejoin="round"
+          />
         ) : color.finish === 'jewel' ? (
           <>
             <circle
               cx={cx}
               cy={cy}
               r={radius}
-              fill={color.hex}
+              fill={fill}
               stroke={strokeColor}
               strokeWidth={radius * 0.08}
             />
@@ -135,21 +150,6 @@ export const BeadGraphic: React.FC<BeadGraphicProps> = React.memo(
               fill="rgba(255, 255, 255, 0.58)"
             />
           </>
-        )}
-
-        {showCode && !ghost && (
-          <text
-            x={cx}
-            y={cy}
-            textAnchor="middle"
-            dominantBaseline="central"
-            fill={textColor}
-            fontSize={radius * 0.76}
-            fontWeight={700}
-            fontFamily="JetBrains Mono, monospace"
-          >
-            {color.code}
-          </text>
         )}
       </g>
     );
