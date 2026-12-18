@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, FileJson, Printer, X } from 'lucide-react';
 import { FINISH_LABELS, PALETTE_MAP } from '../data/palette';
 import {
@@ -74,7 +75,11 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
         style={
           isPrintDom
             ? { width: `${svgWmm}mm`, height: `${svgHmm}mm` }
-            : { width: `${svgWmm}mm`, height: `${svgHmm}mm`, maxWidth: '100%' }
+            : {
+                width: `${svgWmm}mm`,
+                height: 'auto',
+                maxWidth: '100%',
+              }
         }
         className="mx-auto block"
       >
@@ -125,14 +130,104 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
     );
   };
 
+  // 印刷シート本体。画面プレビューと印刷専用DOM（ポータル）の両方で使う。
+  // 実寸指定（mm）は印刷DOM側だけに効かせ、プレビューは画面幅に収める。
+  const renderSheet = (isPrintDom: boolean) => (
+    <div
+      className={
+        isPrintDom
+          ? 'bg-white'
+          : 'bg-white border border-slate-200 shadow-xs mx-auto p-6 sm:p-8 max-w-2xl'
+      }
+    >
+
+        <div className="flex items-baseline justify-between gap-4 pb-3 border-b border-slate-200 mb-5">
+          <div>
+            <h1 className="text-lg font-bold text-slate-900">
+              {title || '無題の図案'}
+            </h1>
+            <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 font-mono tabular-nums">
+              <span>
+                {tray.cols}×{tray.rows}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-sans">
+                {tray.layout === 'hex' ? '六角配列' : '四角配列'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>合計 {totalCount} 粒</span>
+              {settings.mirrorFlip && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-sans">左右反転</span>
+                </>
+              )}
+            </div>
+          </div>
+          <div className="text-[11px] text-slate-500 font-mono tabular-nums shrink-0">
+            1粒 = 5.0mm 実寸
+          </div>
+        </div>
+
+        <div className="py-2">{renderSheetSvg(tray, beads, isPrintDom)}</div>
+
+        {settings.scaleRuler && (
+          <div className="mt-5 pt-3 border-t border-slate-100 flex flex-col items-center">
+            <div
+              className="h-3 border-x border-b border-slate-800 relative flex items-end justify-between text-[9px] font-mono text-slate-700"
+              style={{ width: '50mm' }}
+            >
+              <span className="absolute -top-3.5 left-0">0</span>
+              <span className="absolute -top-3.5 left-1/2 -translate-x-1/2">
+                2.5cm
+              </span>
+              <span className="absolute -top-3.5 right-0">5.0cm</span>
+            </div>
+            <p className="text-[10px] text-slate-500 mt-1">
+              実寸確認スケール（印刷後に定規で 5.0cm かご確認ください）
+            </p>
+          </div>
+        )}
+
+        {settings.showLegend && legendItems.length > 0 && (
+          <div className="mt-6 pt-4 border-t border-slate-200">
+            <h3 className="text-xs font-semibold text-slate-800 mb-3">
+              必要なビーズ一覧
+            </h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2">
+              {legendItems.map(({ color, count }) => (
+                <div
+                  key={color.id}
+                  className="flex items-center justify-between text-xs py-1 border-b border-slate-100"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <BeadSwatch color={color} size={14} />
+                    <span className="truncate text-slate-800">
+                      {color.name}
+                    </span>
+                    <span className="text-[10px] text-slate-400 shrink-0">
+                      ({FINISH_LABELS[color.finish].replace('ビーズ', '')})
+                    </span>
+                  </div>
+                  <span className="font-mono font-semibold tabular-nums text-slate-900 ml-2 shrink-0">
+                    {count}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+    </div>
+  );
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 print:static print:bg-white print:p-0 print:block"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="print-modal-title"
     >
-      <div className="bg-white border border-slate-200 rounded-xl shadow-xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden print:border-0 print:shadow-none print:max-h-none print:rounded-none print:overflow-visible print:block">
+      <div className="bg-white border border-slate-200 rounded-xl shadow-xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Modal Header (Hidden when printing) */}
         <div className="no-print flex flex-wrap items-center justify-between gap-4 px-6 py-4 border-b border-slate-200">
           <div>
@@ -156,7 +251,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 print:block">
+        <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12">
           {/* Options Sidebar (Hidden when printing) */}
           <div className="no-print lg:col-span-4 p-6 border-b lg:border-b-0 lg:border-r border-slate-200 space-y-5 bg-slate-50/60">
             <div className="space-y-3">
@@ -251,89 +346,19 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
             </div>
           </div>
 
-          {/* Printable Sheet Area */}
-          <div className="lg:col-span-8 p-6 sm:p-8 bg-slate-100 overflow-auto print:p-0 print:bg-white print:overflow-visible">
-            <div className="bg-white border border-slate-200 shadow-xs mx-auto p-6 sm:p-8 max-w-2xl print:border-0 print:shadow-none print:p-0 print:max-w-none">
-              <div className="flex items-baseline justify-between gap-4 pb-3 border-b border-slate-200 mb-5">
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900">
-                    {title || '無題の図案'}
-                  </h1>
-                  <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 font-mono tabular-nums">
-                    <span>
-                      {tray.cols}×{tray.rows}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-sans">
-                      {tray.layout === 'hex' ? '六角配列' : '四角配列'}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>合計 {totalCount} 粒</span>
-                    {settings.mirrorFlip && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-sans">左右反転</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-                <div className="text-[11px] text-slate-500 font-mono tabular-nums shrink-0">
-                  1粒 = 5.0mm 実寸
-                </div>
-              </div>
-
-              <div className="py-2">{renderSheetSvg(tray, beads, true)}</div>
-
-              {settings.scaleRuler && (
-                <div className="mt-5 pt-3 border-t border-slate-100 flex flex-col items-center">
-                  <div
-                    className="h-3 border-x border-b border-slate-800 relative flex items-end justify-between text-[9px] font-mono text-slate-700"
-                    style={{ width: '50mm' }}
-                  >
-                    <span className="absolute -top-3.5 left-0">0</span>
-                    <span className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                      2.5cm
-                    </span>
-                    <span className="absolute -top-3.5 right-0">5.0cm</span>
-                  </div>
-                  <p className="text-[10px] text-slate-500 mt-1">
-                    実寸確認スケール（印刷後に定規で 5.0cm かご確認ください）
-                  </p>
-                </div>
-              )}
-
-              {settings.showLegend && legendItems.length > 0 && (
-                <div className="mt-6 pt-4 border-t border-slate-200">
-                  <h3 className="text-xs font-semibold text-slate-800 mb-3">
-                    必要なビーズ一覧
-                  </h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2">
-                    {legendItems.map(({ color, count }) => (
-                      <div
-                        key={color.id}
-                        className="flex items-center justify-between text-xs py-1 border-b border-slate-100"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <BeadSwatch color={color} size={14} />
-                          <span className="truncate text-slate-800">
-                            {color.name}
-                          </span>
-                          <span className="text-[10px] text-slate-400 shrink-0">
-                            ({FINISH_LABELS[color.finish].replace('ビーズ', '')})
-                          </span>
-                        </div>
-                        <span className="font-mono font-semibold tabular-nums text-slate-900 ml-2 shrink-0">
-                          {count}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
+          {/* Sheet Preview (screen only; printing uses the portal below) */}
+          <div className="lg:col-span-8 p-6 sm:p-8 bg-slate-100 overflow-auto">
+            {renderSheet(false)}
           </div>
         </div>
       </div>
+      {/* 印刷専用DOM: body直下に出し、@media print ではこれだけを表示する。
+          アプリ本体（h-dvh overflow-hidden等）のレイアウトに印刷が
+          引きずられて途中で切れるのを防ぐ。 */}
+      {createPortal(
+        <div className="print-sheet-portal">{renderSheet(true)}</div>,
+        document.body
+      )}
     </div>
   );
 };
