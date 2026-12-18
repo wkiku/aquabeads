@@ -91,6 +91,57 @@ function loadSavedTemplates(): BeadTemplate[] {
   return [];
 }
 
+
+interface TraySizeInputProps {
+  label: string;
+  value: number;
+  onCommit: (value: number) => void;
+}
+
+// 入力中はローカルstateに保持し、blur / Enter で確定する。
+// 入力のたびにクランプすると「24」の途中の「2」が6に丸められてしまうため。
+function TraySizeInput({ label, value, onCommit }: TraySizeInputProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const cancelledRef = useRef(false);
+
+  const commit = () => {
+    if (cancelledRef.current) {
+      cancelledRef.current = false;
+      setDraft(null);
+      return;
+    }
+    if (draft === null) return;
+    const parsed = Number(draft);
+    setDraft(null);
+    if (!Number.isFinite(parsed) || draft.trim() === '') return;
+    const clamped = Math.max(6, Math.min(32, Math.round(parsed)));
+    if (clamped !== value) onCommit(clamped);
+  };
+
+  return (
+    <label className="text-xs text-slate-600 space-y-1">
+      <span>{label}</span>
+      <input
+        type="number"
+        min={6}
+        max={32}
+        value={draft ?? value}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.currentTarget.blur();
+          } else if (e.key === 'Escape') {
+            cancelledRef.current = true;
+            e.currentTarget.blur();
+          }
+        }}
+        className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums border border-slate-200 rounded-md bg-white text-slate-900"
+      />
+    </label>
+  );
+}
+
 export default function App() {
   const initialDraft = useMemo(() => loadInitialDraft(), []);
 
@@ -289,7 +340,27 @@ export default function App() {
     commitHistory({});
   };
 
+  // マイ図案に保存済みの内容と一致していなければ「未保存の変更あり」とみなす
+  const hasUnsavedChanges = () => {
+    if (Object.keys(beads).length === 0) return false;
+    const saved = savedTemplates.find((item) => item.id === templateId);
+    if (!saved) return true;
+    return (
+      saved.title !== title ||
+      JSON.stringify(saved.tray) !== JSON.stringify(tray) ||
+      JSON.stringify(saved.beads) !== JSON.stringify(beads)
+    );
+  };
+
+  const confirmDiscardUnsaved = (actionLabel: string) => {
+    if (!hasUnsavedChanges()) return true;
+    return window.confirm(
+      `現在の図案にはマイ図案に保存されていない変更があります。${actionLabel}と、この変更は失われます。続けますか？`
+    );
+  };
+
   const handleNewBlank = () => {
+    if (!confirmDiscardUnsaved('新規作成する')) return;
     setTemplateId(`custom-${Date.now()}`);
     setTitle('あたらしい図案');
     setBeads({});
@@ -300,6 +371,7 @@ export default function App() {
   };
 
   const handleLoadTemplate = (tpl: BeadTemplate) => {
+    if (!confirmDiscardUnsaved('別の図案を読み込む')) return;
     const newId = tpl.isPreset ? `custom-${Date.now()}` : tpl.id;
     setTemplateId(newId);
     setTitle(tpl.title);
@@ -332,6 +404,11 @@ export default function App() {
   };
 
   const handleDeleteSaved = (id: string) => {
+    const target = savedTemplates.find((item) => item.id === id);
+    const name = target ? `「${target.title}」` : 'この図案';
+    if (!window.confirm(`${name}をマイ図案から削除しますか？この操作は取り消せません。`)) {
+      return;
+    }
     setSavedTemplates((prev) => prev.filter((item) => item.id !== id));
   };
 
@@ -704,40 +781,16 @@ export default function App() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 pt-1">
-                  <label className="text-xs text-slate-600 space-y-1">
-                    <span>横 (列数)</span>
-                    <input
-                      type="number"
-                      min={6}
-                      max={32}
-                      value={tray.cols}
-                      onChange={(e) => {
-                        const val = Math.max(
-                          6,
-                          Math.min(32, Number(e.target.value) || 16)
-                        );
-                        handleUpdateTray({ ...tray, cols: val });
-                      }}
-                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums border border-slate-200 rounded-md bg-white text-slate-900"
-                    />
-                  </label>
-                  <label className="text-xs text-slate-600 space-y-1">
-                    <span>縦 (行数)</span>
-                    <input
-                      type="number"
-                      min={6}
-                      max={32}
-                      value={tray.rows}
-                      onChange={(e) => {
-                        const val = Math.max(
-                          6,
-                          Math.min(32, Number(e.target.value) || 16)
-                        );
-                        handleUpdateTray({ ...tray, rows: val });
-                      }}
-                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums border border-slate-200 rounded-md bg-white text-slate-900"
-                    />
-                  </label>
+                  <TraySizeInput
+                    label="横 (列数)"
+                    value={tray.cols}
+                    onCommit={(cols) => handleUpdateTray({ ...tray, cols })}
+                  />
+                  <TraySizeInput
+                    label="縦 (行数)"
+                    value={tray.rows}
+                    onCommit={(rows) => handleUpdateTray({ ...tray, rows })}
+                  />
                 </div>
               </div>
 
