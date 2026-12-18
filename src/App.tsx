@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowDownLeft,
@@ -34,7 +34,6 @@ import { PresetGallery } from './components/PresetGallery';
 import { PrintSheetModal } from './components/PrintSheetModal';
 import { PRESET_TEMPLATES } from './data/presets';
 import {
-  BeadMap,
   BeadTemplate,
   DrawingTool,
   GridLayout,
@@ -42,15 +41,20 @@ import {
   TracingUnderlay,
   TrayConfig,
 } from './types/beads';
+import { createEditorState, editorReducer } from './utils/editorHistory';
+import { floodFillBeads, shiftBeads } from './utils/gridMath';
 import {
-  cellKey,
-  floodFillBeads,
-  resizeBeadMap,
-  shiftBeads,
-} from './utils/gridMath';
+  validateBeadTemplate,
+  validateSavedTemplates,
+} from './utils/templateValidation';
 
 const STORAGE_SAVED_KEY = 'aquabeads_saved_templates_v1';
 const STORAGE_DRAFT_KEY = 'aquabeads_current_draft_v1';
+
+const DRAFT_SAVE_ERROR =
+  '下書きの自動保存に失敗しました（ブラウザの保存容量を確認してください）';
+const SAVED_LIST_SAVE_ERROR =
+  'マイ図案の保存に失敗しました（ブラウザの保存容量を確認してください）';
 
 const TRAY_PRESETS: Array<{ label: string; cols: number; rows: number }> = [
   { label: 'ミニ (12×12)', cols: 12, rows: 12 },
@@ -63,10 +67,8 @@ function loadInitialDraft(): BeadTemplate {
   try {
     const raw = localStorage.getItem(STORAGE_DRAFT_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as BeadTemplate;
-      if (parsed && parsed.tray && parsed.beads) {
-        return parsed;
-      }
+      const validated = validateBeadTemplate(JSON.parse(raw));
+      if (validated) return validated;
     }
   } catch {
     // ignore invalid storage
@@ -81,10 +83,7 @@ function loadInitialDraft(): BeadTemplate {
 function loadSavedTemplates(): BeadTemplate[] {
   try {
     const raw = localStorage.getItem(STORAGE_SAVED_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
+    if (raw) return validateSavedTemplates(JSON.parse(raw));
   } catch {
     // ignore
   }
@@ -148,14 +147,19 @@ export default function App() {
   const [view, setView] = useState<'editor' | 'gallery'>('editor');
   const [templateId, setTemplateId] = useState<string>(initialDraft.id);
   const [title, setTitle] = useState<string>(initialDraft.title);
-  const [tray, setTray] = useState<TrayConfig>(initialDraft.tray);
-  const [beads, setBeads] = useState<BeadMap>(initialDraft.beads);
 
-  // History for Undo/Redo
-  const [history, setHistory] = useState<BeadMap[]>([initialDraft.beads]);
-  const [historyIndex, setHistoryIndex] = useState<number>(0);
-  const latestBeadsRef = useRef<BeadMap>(beads);
-  latestBeadsRef.current = beads;
+  // 図案（beads + tray）と Undo/Redo 履歴は reducer で一括管理する。
+  // 履歴に tray も含めることで、トレーサイズ変更後の Undo でも食い違わない。
+  const [editor, dispatchEditor] = useReducer(
+    editorReducer,
+    undefined,
+    () =>
+      createEditorState({
+        beads: initialDraft.beads,
+        tray: initialDraft.tray,
+      })
+  );
+  const { beads, tray, history, historyIndex } = editor;
 
   // Editor states
   const [activeColorId, setActiveColorId] = useState<string>('s-red');
@@ -175,6 +179,7 @@ export default function App() {
   const [isImageModalOpen, setIsImageModalOpen] = useState<boolean>(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState<boolean>(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const [storageError, setStorageError] = useState<string | null>(null);
 
   const currentTemplate: BeadTemplate = useMemo(
     () => ({
@@ -193,8 +198,11 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_DRAFT_KEY, JSON.stringify(currentTemplate));
+      setStorageError((prev) =>
+        prev === DRAFT_SAVE_ERROR ? null : prev
+      );
     } catch {
-      // ignore storage quota errors
+      setStorageError(DRAFT_SAVE_ERROR);
     }
   }, [currentTemplate]);
 
@@ -202,40 +210,21 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(savedTemplates));
+      setStorageError((prev) =>
+        prev === SAVED_LIST_SAVE_ERROR ? null : prev
+      );
     } catch {
-      // ignore
+      setStorageError(SAVED_LIST_SAVE_ERROR);
     }
   }, [savedTemplates]);
 
-  const commitHistory = useCallback(
-    (nextBeads: BeadMap) => {
-      setHistory((prev) => {
-        const sliced = prev.slice(0, historyIndex + 1);
-        const last = sliced[sliced.length - 1];
-        if (last && JSON.stringify(last) === JSON.stringify(nextBeads)) {
-          return prev;
-        }
-        const updated = [...sliced, nextBeads].slice(-50);
-        setHistoryIndex(updated.length - 1);
-        return updated;
-      });
-    },
-    [historyIndex]
-  );
-
   const handleUndo = useCallback(() => {
-    if (historyIndex <= 0) return;
-    const prevIdx = historyIndex - 1;
-    setHistoryIndex(prevIdx);
-    setBeads(history[prevIdx]);
-  }, [history, historyIndex]);
+    dispatchEditor({ type: 'undo' });
+  }, []);
 
   const handleRedo = useCallback(() => {
-    if (historyIndex >= history.length - 1) return;
-    const nextIdx = historyIndex + 1;
-    setHistoryIndex(nextIdx);
-    setBeads(history[nextIdx]);
-  }, [history, historyIndex]);
+    dispatchEditor({ type: 'redo' });
+  }, []);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -266,44 +255,28 @@ export default function App() {
       colorId: string | null,
       shouldCommit: boolean
     ) => {
-      setBeads((prev) => {
-        let changed = false;
-        const next = { ...prev };
-        for (const { row, col } of cells) {
-          const k = cellKey(row, col);
-          if (colorId === null) {
-            if (next[k]) {
-              delete next[k];
-              changed = true;
-            }
-          } else if (next[k]?.colorId !== colorId) {
-            next[k] = { colorId };
-            changed = true;
-          }
-        }
-        if (!changed) return prev;
-        if (shouldCommit) {
-          commitHistory(next);
-        }
-        return next;
+      dispatchEditor({
+        type: 'paint',
+        cells,
+        colorId,
+        commit: shouldCommit,
       });
     },
-    [commitHistory]
+    []
   );
 
   const handleStrokeComplete = useCallback(() => {
-    commitHistory(latestBeadsRef.current);
-  }, [commitHistory]);
+    dispatchEditor({ type: 'commitCurrent' });
+  }, []);
 
   const handleFloodFill = useCallback(
     (row: number, col: number) => {
       const next = floodFillBeads(beads, row, col, activeColorId, tray);
       if (next !== beads) {
-        setBeads(next);
-        commitHistory(next);
+        dispatchEditor({ type: 'setBeads', beads: next });
       }
     },
-    [beads, activeColorId, tray, commitHistory]
+    [beads, activeColorId, tray]
   );
 
   const handlePickColor = useCallback((colorId: string) => {
@@ -312,10 +285,7 @@ export default function App() {
   }, []);
 
   const handleUpdateTray = (nextTray: TrayConfig) => {
-    setTray(nextTray);
-    const resized = resizeBeadMap(beads, nextTray);
-    setBeads(resized);
-    commitHistory(resized);
+    dispatchEditor({ type: 'updateTray', tray: nextTray });
   };
 
   type ShiftDirection =
@@ -330,14 +300,12 @@ export default function App() {
 
   const handleShift = (direction: ShiftDirection) => {
     const shifted = shiftBeads(beads, direction, tray);
-    setBeads(shifted);
-    commitHistory(shifted);
+    dispatchEditor({ type: 'setBeads', beads: shifted });
   };
 
   const handleClear = () => {
     if (Object.keys(beads).length === 0) return;
-    setBeads({});
-    commitHistory({});
+    dispatchEditor({ type: 'setBeads', beads: {} });
   };
 
   // マイ図案に保存済みの内容と一致していなければ「未保存の変更あり」とみなす
@@ -363,22 +331,24 @@ export default function App() {
     if (!confirmDiscardUnsaved('新規作成する')) return;
     setTemplateId(`custom-${Date.now()}`);
     setTitle('あたらしい図案');
-    setBeads({});
-    setHistory([{}]);
-    setHistoryIndex(0);
+    dispatchEditor({ type: 'reset', beads: {}, tray });
     setUnderlay(null);
     setView('editor');
   };
 
   const handleLoadTemplate = (tpl: BeadTemplate) => {
+    // プリセット・保存済み・インポートのいずれも、採用前に検証・補正する
+    const validated = validateBeadTemplate(tpl);
+    if (!validated) return;
     if (!confirmDiscardUnsaved('別の図案を読み込む')) return;
-    const newId = tpl.isPreset ? `custom-${Date.now()}` : tpl.id;
+    const newId = validated.isPreset ? `custom-${Date.now()}` : validated.id;
     setTemplateId(newId);
-    setTitle(tpl.title);
-    setTray(tpl.tray);
-    setBeads(tpl.beads);
-    setHistory([tpl.beads]);
-    setHistoryIndex(0);
+    setTitle(validated.title);
+    dispatchEditor({
+      type: 'reset',
+      beads: validated.beads,
+      tray: validated.tray,
+    });
     setView('editor');
   };
 
@@ -389,16 +359,21 @@ export default function App() {
       isPreset: false,
       updatedAt: new Date().toISOString(),
     };
+    const idx = savedTemplates.findIndex((item) => item.id === entry.id);
+    const nextSaved =
+      idx >= 0
+        ? savedTemplates.map((item, i) => (i === idx ? entry : item))
+        : [entry, ...savedTemplates];
+    try {
+      localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(nextSaved));
+    } catch {
+      setSaveFeedback(null);
+      setStorageError(SAVED_LIST_SAVE_ERROR);
+      return;
+    }
+    setStorageError((prev) => (prev === SAVED_LIST_SAVE_ERROR ? null : prev));
     setTemplateId(entry.id);
-    setSavedTemplates((prev) => {
-      const idx = prev.findIndex((item) => item.id === entry.id);
-      if (idx >= 0) {
-        const copy = [...prev];
-        copy[idx] = entry;
-        return copy;
-      }
-      return [entry, ...prev];
-    });
+    setSavedTemplates(nextSaved);
     setSaveFeedback('マイ図案に保存しました');
     setTimeout(() => setSaveFeedback(null), 2200);
   };
@@ -553,6 +528,14 @@ export default function App() {
               {saveFeedback && (
                 <span className="text-xs text-emerald-700 font-medium whitespace-nowrap">
                   {saveFeedback}
+                </span>
+              )}
+              {storageError && (
+                <span
+                  role="alert"
+                  className="text-xs text-rose-700 font-medium"
+                >
+                  {storageError}
                 </span>
               )}
             </div>
@@ -1012,8 +995,7 @@ export default function App() {
         tray={tray}
         onClose={() => setIsImageModalOpen(false)}
         onApplyBeads={(converted) => {
-          setBeads(converted);
-          commitHistory(converted);
+          dispatchEditor({ type: 'setBeads', beads: converted });
           setView('editor');
         }}
         onApplyUnderlay={(newUnderlay) => {

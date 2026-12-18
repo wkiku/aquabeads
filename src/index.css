@@ -32,3 +32,19 @@
     display: block !important;
   }
 }
+
+/* 印刷専用シート（PrintSheetModal が body 直下へポータルする）。
+   画面では非表示にし、印刷時はアプリ本体を隠してこれだけを通常フローで出す。 */
+.print-sheet-portal {
+  display: none;
+}
+
+@media print {
+  body > *:not(.print-sheet-portal) {
+    display: none !important;
+  }
+
+  .print-sheet-portal {
+    display: block !important;
+  }
+}

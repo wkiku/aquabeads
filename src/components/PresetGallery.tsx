@@ -8,6 +8,7 @@ import {
   getCellCenterUnits,
   getRowColCount,
 } from '../utils/gridMath';
+import { validateBeadTemplate } from '../utils/templateValidation';
 import { BeadGraphic } from './BeadGraphic';
 
 interface PresetGalleryProps {
@@ -67,12 +68,14 @@ export const PresetGallery: React.FC<PresetGalleryProps> = ({
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result)) as BeadTemplate;
-        if (!parsed.tray || !parsed.beads) {
+        const validated = validateBeadTemplate(
+          JSON.parse(String(reader.result))
+        );
+        if (!validated) {
           throw new Error('無効なファイル形式です');
         }
         onImportJson({
-          ...parsed,
+          ...validated,
           id: `custom-${Date.now()}`,
           isPreset: false,
           updatedAt: new Date().toISOString(),
