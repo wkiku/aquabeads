@@ -127,7 +127,7 @@ export const BeadGraphic: React.FC<BeadGraphicProps> = React.memo(
               cx={cx}
               cy={cy}
               r={radius}
-              fill={color.hex}
+              fill={fill}
               stroke={strokeColor}
               strokeWidth={radius * 0.08}
             />
