@@ -16,6 +16,10 @@ export interface ImageConvertOptions {
   brightness: number; // -50 to 50
   contrast: number; // -50 to 50
   fitMode: 'contain' | 'cover';
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+  rotation: number;
 }
 
 function perceptualColorDistanceSq(
@@ -119,7 +123,12 @@ export async function convertImageToBeads(
     }
   }
 
-  ctx.drawImage(img, drawX, drawY, drawW, drawH);
+  ctx.save();
+  ctx.translate(canvasW / 2 + options.offsetX * scalePx, canvasH / 2 + options.offsetY * scalePx);
+  ctx.rotate((options.rotation * Math.PI) / 180);
+  ctx.scale(options.scale, options.scale);
+  ctx.drawImage(img, drawX - canvasW / 2, drawY - canvasH / 2, drawW, drawH);
+  ctx.restore();
   const imgData = ctx.getImageData(0, 0, canvasW, canvasH).data;
 
   const contrastFactor =

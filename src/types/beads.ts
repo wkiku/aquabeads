@@ -45,6 +45,7 @@ export interface TracingUnderlay {
   scale: number;
   offsetX: number;
   offsetY: number;
+  rotation?: number;
   visible: boolean;
 }
 

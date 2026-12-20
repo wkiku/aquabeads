@@ -58,9 +58,7 @@ const SAVED_LIST_SAVE_ERROR =
 
 const TRAY_PRESETS: Array<{ label: string; cols: number; rows: number }> = [
   { label: 'ミニ (12×12)', cols: 12, rows: 12 },
-  { label: '標準 (16×16)', cols: 16, rows: 16 },
-  { label: 'ワイド (20×16)', cols: 20, rows: 16 },
-  { label: 'Lトレー (24×24)', cols: 24, rows: 24 },
+  { label: 'スタンダード (22×26)', cols: 22, rows: 26 },
 ];
 
 function loadInitialDraft(): BeadTemplate {
@@ -90,56 +88,6 @@ function loadSavedTemplates(): BeadTemplate[] {
   return [];
 }
 
-
-interface TraySizeInputProps {
-  label: string;
-  value: number;
-  onCommit: (value: number) => void;
-}
-
-// 入力中はローカルstateに保持し、blur / Enter で確定する。
-// 入力のたびにクランプすると「24」の途中の「2」が6に丸められてしまうため。
-function TraySizeInput({ label, value, onCommit }: TraySizeInputProps) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const cancelledRef = useRef(false);
-
-  const commit = () => {
-    if (cancelledRef.current) {
-      cancelledRef.current = false;
-      setDraft(null);
-      return;
-    }
-    if (draft === null) return;
-    const parsed = Number(draft);
-    setDraft(null);
-    if (!Number.isFinite(parsed) || draft.trim() === '') return;
-    const clamped = Math.max(6, Math.min(32, Math.round(parsed)));
-    if (clamped !== value) onCommit(clamped);
-  };
-
-  return (
-    <label className="text-xs text-slate-600 space-y-1">
-      <span>{label}</span>
-      <input
-        type="number"
-        min={6}
-        max={32}
-        value={draft ?? value}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.currentTarget.blur();
-          } else if (e.key === 'Escape') {
-            cancelledRef.current = true;
-            e.currentTarget.blur();
-          }
-        }}
-        className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums border border-slate-200 rounded-md bg-white text-slate-900"
-      />
-    </label>
-  );
-}
 
 export default function App() {
   const initialDraft = useMemo(() => loadInitialDraft(), []);
@@ -763,18 +711,6 @@ export default function App() {
                   })}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 pt-1">
-                  <TraySizeInput
-                    label="横 (列数)"
-                    value={tray.cols}
-                    onCommit={(cols) => handleUpdateTray({ ...tray, cols })}
-                  />
-                  <TraySizeInput
-                    label="縦 (行数)"
-                    value={tray.rows}
-                    onCommit={(rows) => handleUpdateTray({ ...tray, rows })}
-                  />
-                </div>
               </div>
 
               {/* Nudge Position */}

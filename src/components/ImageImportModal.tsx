@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Layers, Sparkles, X } from 'lucide-react';
 import { FINISH_LABELS, PALETTE_MAP } from '../data/palette';
 import {
@@ -42,6 +42,9 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({
   const [fitMode, setFitMode] = useState<'contain' | 'cover'>('contain');
   const [underlayOpacity, setUnderlayOpacity] = useState<number>(0.45);
   const [underlayScale, setUnderlayScale] = useState<number>(1);
+  const [underlayRotation, setUnderlayRotation] = useState<number>(0);
+  const [underlayOffset, setUnderlayOffset] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{ x: number; y: number } | null>(null);
   const [previewBeads, setPreviewBeads] = useState<BeadMap>({});
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -58,6 +61,10 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({
       brightness,
       contrast,
       fitMode,
+      scale: underlayScale,
+      offsetX: underlayOffset.x,
+      offsetY: underlayOffset.y,
+      rotation: underlayRotation,
     })
       .then((result) => {
         if (!cancelled) {
@@ -82,6 +89,9 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({
     brightness,
     contrast,
     fitMode,
+    underlayScale,
+    underlayOffset,
+    underlayRotation,
   ]);
 
   if (!isOpen) return null;
@@ -161,7 +171,27 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({
 
             <div>
               <span className="block text-xs font-semibold text-slate-700 mb-2">
-                2. 取り込み方法
+                2. 画像の位置合わせ
+              </span>
+              <div className="space-y-3">
+                <label className="block text-xs text-slate-600">表示範囲
+                  <select value={fitMode} onChange={(e) => setFitMode(e.target.value as 'contain' | 'cover')} className="ml-2 text-xs border border-slate-200 rounded-md px-2 py-1 bg-white">
+                    <option value="contain">全体を収める</option><option value="cover">枠いっぱいに拡大</option>
+                  </select>
+                </label>
+                <label className="block text-xs text-slate-600">拡大率 · {Math.round(underlayScale * 100)}%
+                  <input type="range" min={0.5} max={1.6} step={0.05} value={underlayScale} onChange={(e) => setUnderlayScale(Number(e.target.value))} className="w-full accent-sky-600" />
+                </label>
+                <label className="block text-xs text-slate-600">回転 · {underlayRotation}°
+                  <input type="range" min={-179} max={180} value={underlayRotation} onChange={(e) => setUnderlayRotation(Number(e.target.value))} className="w-full accent-sky-600" />
+                </label>
+                <p className="text-[11px] text-slate-500">右側のプレビューをドラッグして位置を調整できます。</p>
+              </div>
+            </div>
+
+            <div>
+              <span className="block text-xs font-semibold text-slate-700 mb-2">
+                3. ビーズへの自動変換
               </span>
               <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
                 <button
@@ -279,16 +309,6 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({
                     />
                     <span>白い背景を自動で抜く</span>
                   </label>
-                  <select
-                    value={fitMode}
-                    onChange={(e) =>
-                      setFitMode(e.target.value as 'contain' | 'cover')
-                    }
-                    className="text-xs border border-slate-200 rounded-md px-2 py-1 text-slate-700 bg-white"
-                  >
-                    <option value="contain">全体収める</option>
-                    <option value="cover">枠いっぱいに拡大</option>
-                  </select>
                 </div>
 
                 {removeWhiteBg && (
@@ -329,23 +349,6 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({
                     className="w-full accent-sky-600"
                   />
                 </div>
-                <div>
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="font-semibold text-slate-700">拡大率</span>
-                    <span className="font-mono tabular-nums text-slate-600">
-                      {Math.round(underlayScale * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.5}
-                    max={1.6}
-                    step={0.05}
-                    value={underlayScale}
-                    onChange={(e) => setUnderlayScale(Number(e.target.value))}
-                    className="w-full accent-sky-600"
-                  />
-                </div>
               </div>
             )}
           </div>
@@ -366,7 +369,20 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({
                 </div>
                 <svg
                   viewBox={`0 0 ${boardUnits.width + 0.6} ${boardUnits.height + 0.6}`}
-                  className="w-full max-w-sm bg-white border border-slate-200 rounded-lg shadow-xs"
+                  className="w-full max-w-sm bg-white border border-slate-200 rounded-lg shadow-xs cursor-grab active:cursor-grabbing touch-none"
+                  onPointerDown={(e) => { dragRef.current = { x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId); }}
+                  onPointerMove={(e) => {
+                    const previous = dragRef.current;
+                    if (!previous) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setUnderlayOffset((current) => ({
+                      x: current.x + (e.clientX - previous.x) * (boardUnits.width + 0.6) / rect.width,
+                      y: current.y + (e.clientY - previous.y) * (boardUnits.height + 0.6) / rect.height,
+                    }));
+                    dragRef.current = { x: e.clientX, y: e.clientY };
+                  }}
+                  onPointerUp={() => { dragRef.current = null; }}
+                  onPointerCancel={() => { dragRef.current = null; }}
                 >
                   {Array.from({ length: tray.rows }).map((_, r) => {
                     const cols = getRowColCount(r, tray);
@@ -403,16 +419,33 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({
                 <div className="text-xs text-slate-600">下絵プレビュー</div>
                 <svg
                   viewBox={`0 0 ${boardUnits.width + 0.6} ${boardUnits.height + 0.6}`}
-                  className="w-full max-w-sm bg-white border border-slate-200 rounded-lg shadow-xs"
+                  className="w-full max-w-sm bg-white border border-slate-200 rounded-lg shadow-xs cursor-grab active:cursor-grabbing touch-none"
+                  onPointerDown={(e) => {
+                    dragRef.current = { x: e.clientX, y: e.clientY };
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  }}
+                  onPointerMove={(e) => {
+                    const previous = dragRef.current;
+                    if (!previous) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setUnderlayOffset((current) => ({
+                      x: current.x + (e.clientX - previous.x) * (boardUnits.width + 0.6) / rect.width,
+                      y: current.y + (e.clientY - previous.y) * (boardUnits.height + 0.6) / rect.height,
+                    }));
+                    dragRef.current = { x: e.clientX, y: e.clientY };
+                  }}
+                  onPointerUp={() => { dragRef.current = null; }}
+                  onPointerCancel={() => { dragRef.current = null; }}
                 >
                   <g opacity={underlayOpacity}>
                     <image
                       href={imageSrc}
-                      x={0.3 + (boardUnits.width * (1 - underlayScale)) / 2}
-                      y={0.3 + (boardUnits.height * (1 - underlayScale)) / 2}
+                      x={0.3 + (boardUnits.width * (1 - underlayScale)) / 2 + underlayOffset.x}
+                      y={0.3 + (boardUnits.height * (1 - underlayScale)) / 2 + underlayOffset.y}
                       width={boardUnits.width * underlayScale}
                       height={boardUnits.height * underlayScale}
                       preserveAspectRatio="xMidYMid meet"
+                      transform={`rotate(${underlayRotation} ${0.3 + boardUnits.width / 2 + underlayOffset.x} ${0.3 + boardUnits.height / 2 + underlayOffset.y})`}
                     />
                   </g>
                   {Array.from({ length: tray.rows }).map((_, r) => {
@@ -458,8 +491,9 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({
                   dataUrl: imageSrc,
                   opacity: underlayOpacity,
                   scale: underlayScale,
-                  offsetX: 0,
-                  offsetY: 0,
+                  offsetX: underlayOffset.x,
+                  offsetY: underlayOffset.y,
+                  rotation: underlayRotation,
                   visible: true,
                 });
               }

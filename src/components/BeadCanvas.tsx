@@ -247,7 +247,11 @@ export const BeadCanvas: React.FC<BeadCanvasProps> = ({
 
         {/* Optional Tracing Underlay Image */}
         {underlay && underlay.visible && (
-          <g opacity={underlay.opacity} style={{ pointerEvents: 'none' }}>
+          <g
+            opacity={underlay.opacity}
+            style={{ pointerEvents: 'none' }}
+            transform={`rotate(${underlay.rotation ?? 0} ${paddingUnits + boardUnits.width / 2 + underlay.offsetX} ${paddingUnits + boardUnits.height / 2 + underlay.offsetY})`}
+          >
             <image
               href={underlay.dataUrl}
               x={

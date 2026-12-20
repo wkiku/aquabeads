@@ -15,14 +15,14 @@ export function parseCellKey(key: string): [number, number] {
 export function isValidCell(row: number, col: number, tray: TrayConfig): boolean {
   if (row < 0 || row >= tray.rows || col < 0) return false;
   if (tray.layout === 'hex') {
-    const maxCols = row % 2 === 1 ? tray.cols - 1 : tray.cols;
+    const maxCols = row % 2 === 0 ? tray.cols - 1 : tray.cols;
     return col < maxCols;
   }
   return col < tray.cols;
 }
 
 export function getRowColCount(row: number, tray: TrayConfig): number {
-  if (tray.layout === 'hex' && row % 2 === 1) {
+  if (tray.layout === 'hex' && row % 2 === 0) {
     return Math.max(1, tray.cols - 1);
   }
   return tray.cols;
@@ -38,7 +38,7 @@ export function getCellCenterUnits(
   layout: GridLayout
 ): { x: number; y: number } {
   if (layout === 'hex') {
-    const xOffset = row % 2 === 1 ? 0.5 : 0;
+    const xOffset = row % 2 === 0 ? 0.5 : 0;
     return {
       x: 0.5 + col + xOffset,
       y: 0.5 + row * HEX_ROW_HEIGHT_RATIO,
@@ -186,18 +186,18 @@ export function getNeighbors(
       ? [
           [row, col - 1],
           [row, col + 1],
-          [row - 1, col - 1],
-          [row - 1, col],
-          [row + 1, col - 1],
-          [row + 1, col],
-        ]
-      : [
-          [row, col - 1],
-          [row, col + 1],
           [row - 1, col],
           [row - 1, col + 1],
           [row + 1, col],
           [row + 1, col + 1],
+        ]
+      : [
+          [row, col - 1],
+          [row, col + 1],
+          [row - 1, col - 1],
+          [row - 1, col],
+          [row + 1, col - 1],
+          [row + 1, col],
         ];
 
   return candidates
@@ -330,16 +330,16 @@ export function shiftBeads(
       nc += 1;
     } else if (direction === 'up-left') {
       nr -= 1;
-      nc += r % 2 === 1 ? 0 : -1;
+      nc += r % 2 === 0 ? 0 : -1;
     } else if (direction === 'up-right') {
       nr -= 1;
-      nc += r % 2 === 1 ? 1 : 0;
+      nc += r % 2 === 0 ? 1 : 0;
     } else if (direction === 'down-left') {
       nr += 1;
-      nc += r % 2 === 1 ? 0 : -1;
+      nc += r % 2 === 0 ? 0 : -1;
     } else if (direction === 'down-right') {
       nr += 1;
-      nc += r % 2 === 1 ? 1 : 0;
+      nc += r % 2 === 0 ? 1 : 0;
     }
 
     if (isValidCell(nr, nc, tray)) {
